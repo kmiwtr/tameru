@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>シンプル貯金簿</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --primary: #0f172a;
+      --accent: #2563eb;
+      --minus: #e11d48;
+      --text: #1e293b;
+      --sub: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 20px 16px 40px; max-width: 480px; margin: 0 auto; }
+    
+    .total-card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 28px 20px;
+      text-align: center;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .total-label { font-size: 13px; color: var(--sub); letter-spacing: 0.05em; margin-bottom: 8px; }
+    .total-amount { font-size: 36px; font-weight: 700; color: var(--primary); }
+    .total-amount span { font-size: 18px; font-weight: 500; margin-left: 4px; }
+
+    .input-card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+      border: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+    .input-group { margin-bottom: 12px; }
+    input {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus { border-color: var(--accent); }
+    
+    .btn-row { display: flex; gap: 10px; }
+    button.action-btn {
+      flex: 1;
+      padding: 15px;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.add-btn { background: var(--primary); }
+    button.sub-btn { background: #fff; color: var(--minus); border: 1.5px solid var(--minus); }
+    button.action-btn:active { opacity: 0.8; }
+
+    .history-title { font-size: 14px; font-weight: 600; color: var(--sub); margin-bottom: 10px; padding-left: 4px; }
+    .history-list { list-style: none; }
+    .history-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .item-left { display: flex; flex-direction: column; gap: 4px; }
+    .item-memo { font-size: 15px; font-weight: 500; }
+    .item-date { font-size: 12px; color: var(--sub); }
+    .item-right { display: flex; align-items: center; gap: 12px; }
+    .item-amount { font-size: 16px; font-weight: 700; }
+    .plus-text { color: var(--accent); }
+    .minus-text { color: var(--minus); }
+    .del-btn {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 18px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="total-card">
+    <div class="total-label">現在の貯金額</div>
+    <div class="total-amount" id="totalDisplay">0<span>円</span></div>
+  </div>
+
+  <div class="input-card">
+    <div class="input-group">
+      <input type="number" id="amountInput" placeholder="金額を入力（例: 500）" inputmode="numeric">
+    </div>
+    <div class="input-group">
+      <input type="text" id="memoInput" placeholder="メモ（任意：カフェ我慢、ランチ代 など）">
+    </div>
+    <div class="btn-row">
+      <button class="action-btn add-btn" onclick="addRecord(1)">＋ 貯金する</button>
+      <button class="action-btn sub-btn" onclick="addRecord(-1)">－ 使った</button>
+    </div>
+  </div>
+
+  <div class="history-title">入出金履歴</div>
+  <ul class="history-list" id="historyList"></ul>
+
+  <script>
+    let records = JSON.parse(localStorage.getItem('simpleSavings')) || [];
+
+    function render() {
+      const list = document.getElementById('historyList');
+      const totalDisplay = document.getElementById('totalDisplay');
+      list.innerHTML = '';
+      
+      let total = 0;
+      records.forEach((rec, index) => {
+        total += rec.amount;
+        const isPlus = rec.amount >= 0;
+        const sign = isPlus ? '+' : '';
+        const colorClass = isPlus ? 'plus-text' : 'minus-text';
+        const defaultMemo = isPlus ? '貯金' : '使った';
+
+        const li = document.createElement('li');
+        li.className = 'history-item';
+        li.innerHTML = `
+          <div class="item-left">
+            <span class="item-memo">${rec.memo || defaultMemo}</span>
+            <span class="item-date">${rec.date}</span>
+          </div>
+          <div class="item-right">
+            <span class="item-amount ${colorClass}">${sign}${rec.amount.toLocaleString()}円</span>
+            <button class="del-btn" onclick="deleteRecord(${index})">×</button>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+
+      totalDisplay.innerHTML = `${total.toLocaleString()}<span>円</span>`;
+      localStorage.setItem('simpleSavings', JSON.stringify(records));
+    }
+
+    function addRecord(multiplier) {
+      const amountEl = document.getElementById('amountInput');
+      const memoEl = document.getElementById('memoInput');
+      const rawAmount = parseInt(amountEl.value, 10);
+
+      if (!rawAmount || rawAmount <= 0) {
+        alert('1円以上の金額を入力してください');
+        return;
+      }
+
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()}`;
+
+      records.unshift({
+        amount: rawAmount * multiplier,
+        memo: memoEl.value.trim(),
+        date: dateStr
+      });
+
+      amountEl.value = '';
+      memoEl.value = '';
+      render();
+    }
+
+    function deleteRecord(index) {
+      if (confirm('この履歴を削除しますか？')) {
+        records.splice(index, 1);
+        render();
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
